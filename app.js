@@ -494,14 +494,14 @@ function examView(g,term){
     const word=w.word.toUpperCase(),idx=1+Math.floor(Math.random()*(word.length-2));
     const shown=word.split('').map((c,i)=>i===idx?'_':c).join(' ');
     const opts=shuffle([word[idx],...pick('ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').filter(c=>c!==word[idx]),2)]);
-    qs.push({en:shown,ar:'ما الحرف الناقص؟ ('+w.ar+')',emoji:w.emoji,options:opts,answer:opts.indexOf(word[idx])});});
+    qs.push({en:shown,ar:'ما الحرف الناقص؟',emoji:w.emoji,options:opts,answer:opts.indexOf(word[idx])});});
   pick(words.filter(w=>w.word.length>=3),3).forEach(w=>{
     const word=w.word.toUpperCase();
     let scrambled;do{scrambled=shuffle(word.split('')).join(' ');}while(scrambled.replace(/ /g,'')===word);
     const wrongs=pick(words.filter(x=>x.word!==w.word),2).map(x=>x.word);
     const opts=shuffle([w.word,...wrongs]);
-    qs.push({en:scrambled,ar:'رتّب الحروف: أي كلمة تتكوّن؟ ('+w.ar+')',emoji:w.emoji,options:opts,answer:opts.indexOf(w.word)});});
-  pick(grammar,7).forEach(q=>qs.push({...q}));
+    qs.push({en:scrambled,ar:'رتّب الحروف: أي كلمة تتكوّن؟',emoji:w.emoji,options:opts,answer:opts.indexOf(w.word)});});
+  pick(grammar,7).forEach(q=>qs.push({...q,ar:q.options.some(o=>/[\u0600-\u06FF]/.test(o))?q.ar:''}));
   quizView(shuffle(qs),score=>{
     const k=g.grade*10+term,old=prog.exams[k];
     if(!old||score>old[0])prog.exams[k]=[score,20];
@@ -583,7 +583,7 @@ function compositionView(c){
   draw();
 }
 function revisionView(unit){
-  const qs=shuffle(REVISION.filter(q=>unit===0||q.unit===unit));
+  const qs=shuffle(REVISION.filter(q=>unit===0||q.unit===unit)).map(q=>({...q,ar:''}));
   quizView(qs,()=>{},'انتهت المراجعة! 🎓');
 }
 function dictionaryView(){
