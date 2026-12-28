@@ -11,27 +11,163 @@ function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
 function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
 function pick(a,n){return shuffle(a).slice(0,n);}
 function speak(text,rate=0.85){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=rate;const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.startsWith('en'));if(v)u.voice=v;speechSynthesis.speak(u);}catch(e){}}
-let stack=[];
+let stack=[],cleanup=null;
 function go(fn,title){stack.push({fn,title});render(fn,title);}
-function render(fn,title){titleEl.textContent=title;backBtn.hidden=stack.length<=1;window.scrollTo(0,0);fn();}
+function render(fn,title){if(cleanup){try{cleanup();}catch(e){}cleanup=null;}
+  try{speechSynthesis.cancel();}catch(e){}
+  titleEl.textContent=title;backBtn.hidden=stack.length<=1;window.scrollTo(0,0);fn();}
 backBtn.onclick=()=>{stack.pop();const t=stack[stack.length-1];if(t)render(t.fn,t.title);};
 function home(){stack=[{fn:homeView,title:'🔤 معلّم الإنجليزية'}];render(homeView,'🔤 معلّم الإنجليزية');}
 function homeView(){
-  app.innerHTML=`<div class="hero"><div class="big">🔤</div><h1>معلّم الإنجليزية للأطفال</h1>
-  <p>${lessons.length} درسًا • ألعاب • قصص • اختبارات الصفوف</p></div>
+  app.innerHTML=`<div class="hero"><div class="big">🦊🌈</div><h1>معلّم الإنجليزية للأطفال</h1>
+  <p>🎈 أهلًا بطل! رحلتك المرحة لتعلم الإنجليزية</p>
+  <p>✅ ${prog.passed.length}/${lessons.length} درسًا • ⭐ ${totalStars()} نجمة</p>
+  <div class="progress"><div style="width:${lessons.length?prog.passed.length/lessons.length*100:0}%"></div></div></div>
+  <div class="card wide teal" id="c-alpha"><div class="ic">🔤</div><div><h2>المرحلة الأولية: الحروف <span class="en">A-Z</span></h2><p>اسم الحرف وصوته وكيف يُنطق في الكلمات</p></div></div>
+  <div class="card wide purple" id="c-numbers"><div class="ic">🔢</div><div><h2>الأرقام من 1 إلى 100</h2><p>اضغط الرقم واسمع نطقه بالإنجليزية</p></div></div>
   <div class="grid">
-   <div class="card" id="c-lessons"><div class="ic">📚</div><h2>الدروس</h2><p>بالصور والصوت</p></div>
-   <div class="card" id="c-games"><div class="ic">🎮</div><h2>الألعاب</h2><p>العب وتعلّم</p></div>
+   <div class="card" id="c-lessons"><div class="ic">📚</div><h2>الدروس</h2><p>${lessons.length} درسًا بالصور والصوت</p></div>
+   <div class="card" id="c-games"><div class="ic">🎮</div><h2>العب وتعلّم!</h2><p>9 ألعاب تعليمية</p></div>
    <div class="card" id="c-exams"><div class="ic">📝</div><h2>اختبارات الصفوف</h2><p>الرابع والخامس والسادس</p></div>
-   <div class="card" id="c-stories"><div class="ic">📖</div><h2>القصص</h2><p>اقرأ واستمع</p></div>
+   <div class="card" id="c-stories"><div class="ic">📖</div><h2>قصص إنجليزية</h2><p>اقرأ واسمع واكسب النجوم</p></div>
   </div>
-  <button class="btn ghost" id="c-parents">👨‍👩‍👧 للأهل: حفظ التقدم برمز عائلي</button>
+  <button class="btn ghost" id="c-parents">☁️ للأهل: حفظ التقدم برمز عائلي</button>
+  <button class="btn ghost" id="c-feedback">💌 تواصل معنا</button>
   <div class="install">📱 <b>للتثبيت على آيفون:</b> افتح الصفحة في سفاري، اضغط زر المشاركة ⬆️ ثم «إضافة إلى الشاشة الرئيسية».</div>`;
+  $('#c-alpha').onclick=()=>go(alphabetView,'🔤 المرحلة الأولية: الحروف');
+  $('#c-numbers').onclick=()=>go(numbersView,'🔢 الأرقام من 1 إلى 100');
   $('#c-lessons').onclick=()=>go(stagesView,'📚 الدروس');
   $('#c-games').onclick=()=>go(gamesView,'🎮 الألعاب');
   $('#c-exams').onclick=()=>go(examsView,'📝 اختبارات الصفوف');
   $('#c-stories').onclick=()=>go(storiesView,'📖 القصص');
   $('#c-parents').onclick=()=>go(parentsView,'👨‍👩‍👧 للأهل');
+  $('#c-feedback').onclick=()=>go(feedbackView,'💌 تواصل معنا');
+}
+// ---------- المرحلة الأولية: الحروف (نفس محتوى أندرويد) ----------
+const LETTER_NAME={A:'ay',B:'bee',C:'see',D:'dee',E:'ee',F:'eff',G:'jee',H:'aitch',I:'eye',J:'jay',K:'kay',L:'el',M:'em',N:'en',O:'oh',P:'pee',Q:'cue',R:'ar',S:'ess',T:'tee',U:'you',V:'vee',W:'double you',X:'ex',Y:'why',Z:'zee'};
+const ALPHABET=[
+ ['A','ah','صوته قصير مثل (أ)','Apple','🍎','تفاحة'],['B','buh','صوته مثل (ب)','Ball','⚽','كرة'],
+ ['C','kuh','صوته مثل (ك)','Cat','🐱','قطة'],['D','duh','صوته مثل (د)','Dog','🐶','كلب'],
+ ['E','eh','صوته قصير مثل (إ)','Egg','🥚','بيضة'],['F','fuh','صوته مثل (ف)','Fish','🐟','سمكة'],
+ ['G','guh','صوته مثل (ج) مصرية','Goat','🐐','ماعز'],['H','huh','صوته مثل (هـ)','Hat','🎩','قبعة'],
+ ['I','ih','صوته قصير مثل (إ) خفيفة','Igloo','🧊','بيت ثلجي'],['J','juh','صوته مثل (ج)','Juice','🧃','عصير'],
+ ['K','kuh','صوته مثل (ك)','Kite','🪁','طائرة ورقية'],['L','luh','صوته مثل (ل)','Lion','🦁','أسد'],
+ ['M','muh','صوته مثل (م)','Moon','🌙','قمر'],['N','nuh','صوته مثل (ن)','Nose','👃','أنف'],
+ ['O','oh','صوته مثل (أو) قصيرة','Orange','🍊','برتقالة'],['P','puh','صوته مثل (پ) خفيفة','Pen','🖊️','قلم'],
+ ['Q','kwuh','صوته مثل (كو)','Queen','👸','ملكة'],['R','ruh','صوته مثل (ر)','Rabbit','🐰','أرنب'],
+ ['S','suh','صوته مثل (س)','Sun','☀️','شمس'],['T','tuh','صوته مثل (ت)','Tiger','🐯','نمر'],
+ ['U','uh','صوته قصير مثل (أ) خفيفة','Umbrella','☂️','مظلة'],['V','vuh','صوته مثل (ڤ)','Van','🚐','شاحنة صغيرة'],
+ ['W','wuh','صوته مثل (و)','Water','💧','ماء'],['X','ks','صوته مثل (كس) في آخر الكلمة','Box','📦','صندوق'],
+ ['Y','yuh','صوته مثل (ي)','Yellow','💛','أصفر'],['Z','zuh','صوته مثل (ز)','Zebra','🦓','حمار وحشي']];
+const PASTELS=['#fff3e0','#e8f5e9','#e3f2fd','#fce4ec','#f3e5f5','#fff8e1','#e0f2f1','#f1f8e9'];
+function alphabetView(){
+  let timers=[],playing=false;
+  const clearTimers=()=>{timers.forEach(clearTimeout);timers=[];};
+  cleanup=()=>{clearTimers();};
+  app.innerHTML=`<p class="intro">لكل حرف ثلاثة أزرار: اسم الحرف، وصوت الحرف، وكلمة تبدأ به. اضغط واسمع وكرّر بصوت عالٍ يا بطل! 🎈</p>
+   <button class="btn teal-btn" id="play-all">🔊 اسمع الحروف كلها <span class="en">A-Z</span></button>
+   <div class="bigshow" id="big" hidden></div>
+   <div class="alpha-grid">${ALPHABET.map((L,i)=>`<div class="alpha-card" id="alpha-${L[0]}" style="background:${PASTELS[i%PASTELS.length]}">
+     <div class="alpha-letter">${L[0]} ${L[0].toLowerCase()}</div>
+     <div class="alpha-sound">${L[2]}</div>
+     <div class="alpha-emoji">${L[4]}</div>
+     <div class="alpha-word">${L[3]}</div><div class="alpha-ar">${L[5]}</div>
+     <button class="snd" data-l="${i}" data-k="name">🔊 اسم الحرف</button>
+     <button class="snd" data-l="${i}" data-k="sound">🔊 صوت الحرف</button>
+     <button class="snd" data-l="${i}" data-k="word">🔊 الكلمة</button></div>`).join('')}</div>
+   <p class="center">🌟 أحسنت! بعد الحروف ابدأ المرحلة الأولى من الدروس 🌟</p>`;
+  const big=$('#big');
+  function show(L){
+    app.querySelectorAll('.alpha-card').forEach(c=>c.classList.remove('current'));
+    const card=$('#alpha-'+L[0]);if(card){card.classList.add('current');
+      if(playing)card.scrollIntoView({block:'center',behavior:'smooth'});}
+    big.hidden=false;
+    big.innerHTML=`<div class="bigshow-hint">👂 استمع وانظر 👀</div>
+      <div class="bigshow-main">${L[0]} ${L[0].toLowerCase()}</div>
+      <div class="bigshow-sub">${L[4]} <span class="en">${L[3]}</span> — ${L[5]}</div>`;
+  }
+  function hide(){big.hidden=true;app.querySelectorAll('.alpha-card').forEach(c=>c.classList.remove('current'));}
+  function showOne(L,text,rate){
+    clearTimers();playing=false;$('#play-all').textContent='🔊 اسمع الحروف كلها A-Z';
+    $('#play-all').classList.remove('stop');
+    show(L);speak(text,rate);
+    timers.push(setTimeout(hide,2200));
+  }
+  app.querySelectorAll('.snd').forEach(b=>b.onclick=()=>{
+    const L=ALPHABET[b.dataset.l];
+    if(b.dataset.k==='name')showOne(L,LETTER_NAME[L[0]],0.95);
+    else if(b.dataset.k==='sound')showOne(L,L[1],0.7);
+    else showOne(L,L[3],0.7);
+  });
+  $('#play-all').onclick=()=>{
+    if(playing){clearTimers();playing=false;hide();
+      try{speechSynthesis.cancel();}catch(e){}
+      $('#play-all').textContent='🔊 اسمع الحروف كلها A-Z';$('#play-all').classList.remove('stop');return;}
+    clearTimers();playing=true;
+    $('#play-all').textContent='⏹ إيقاف الاستماع';$('#play-all').classList.add('stop');
+    ALPHABET.forEach((L,i)=>timers.push(setTimeout(()=>{
+      show(L);speak(LETTER_NAME[L[0]],0.95);
+      if(i===ALPHABET.length-1)timers.push(setTimeout(()=>{
+        playing=false;hide();$('#play-all').textContent='🔊 اسمع الحروف كلها A-Z';
+        $('#play-all').classList.remove('stop');},1500));
+    },i*1500)));
+  };
+}
+// ---------- الأرقام 1-100 (نفس محتوى أندرويد) ----------
+function numberName(n){
+  const ones=['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen'];
+  const tens=['','','twenty','thirty','forty','fifty','sixty','seventy','eighty','ninety'];
+  if(n<20)return ones[n];
+  if(n<100)return n%10===0?tens[n/10|0]:tens[n/10|0]+'-'+ones[n%10];
+  return 'one hundred';
+}
+function numbersView(){
+  let timers=[],playing=false;
+  const clearTimers=()=>{timers.forEach(clearTimeout);timers=[];};
+  cleanup=()=>{clearTimers();};
+  const groups=[[1,20],[21,40],[41,60],[61,80],[81,100]];
+  app.innerHTML=`<p class="intro">اضغط أي رقم واسمع نطقه بالإنجليزية، وكرّره بصوت عالٍ! 🎈</p>
+   <button class="btn purple-btn" id="play-10">🔊 اسمع من 1 إلى 10</button>
+   <div class="bigshow purple-show" id="big" hidden></div>
+   ${groups.map(g=>`<div class="num-head"><h3>الأرقام ${g[0]} - ${g[1]}</h3>
+     <button class="snd small" data-range="${g[0]}-${g[1]}">🔊 اسمع المجموعة</button></div>
+     <div class="num-grid">${Array.from({length:g[1]-g[0]+1},(_,i)=>g[0]+i).map(n=>
+       `<button class="num-card" id="num-${n}" style="background:${PASTELS[n%PASTELS.length]}">
+        <span class="num-n">${n}</span><span class="num-w">${numberName(n)}</span><span>🔊</span></button>`).join('')}</div>`).join('')}
+   <p class="center">🌟 ممتاز يا بطل! صرت تعرف الأرقام حتى مئة 🌟</p>`;
+  const big=$('#big'),playBtn=$('#play-10');
+  function show(n){
+    app.querySelectorAll('.num-card').forEach(c=>c.classList.remove('current'));
+    const card=$('#num-'+n);if(card){card.classList.add('current');
+      if(playing)card.scrollIntoView({block:'center',behavior:'smooth'});}
+    big.hidden=false;
+    big.innerHTML=`<div class="bigshow-hint">👂 استمع وانظر 👀</div>
+      <div class="bigshow-main">${n}</div><div class="bigshow-sub en">${numberName(n)}</div>`;
+  }
+  function hide(){big.hidden=true;app.querySelectorAll('.num-card').forEach(c=>c.classList.remove('current'));}
+  function stop(){clearTimers();playing=false;hide();
+    try{speechSynthesis.cancel();}catch(e){}
+    playBtn.textContent='🔊 اسمع من 1 إلى 10';playBtn.classList.remove('stop');}
+  function playRange(a,b){
+    clearTimers();playing=true;
+    playBtn.textContent='⏹ إيقاف الاستماع';playBtn.classList.add('stop');
+    let t=0;
+    for(let n=a;n<=b;n++){
+      const delay=numberName(n).length>9?1900:1500;
+      timers.push(setTimeout(()=>{show(n);speak(numberName(n),0.7);},t));
+      t+=delay;
+    }
+    timers.push(setTimeout(stop,t));
+  }
+  playBtn.onclick=()=>playing?stop():playRange(1,10);
+  app.querySelectorAll('[data-range]').forEach(b=>b.onclick=()=>{
+    const[a,z]=b.dataset.range.split('-').map(Number);playRange(a,z);});
+  app.querySelectorAll('.num-card').forEach(c=>c.onclick=()=>{
+    const n=+c.id.slice(4);clearTimers();playing=false;
+    playBtn.textContent='🔊 اسمع من 1 إلى 10';playBtn.classList.remove('stop');
+    show(n);speak(numberName(n),0.7);
+    timers.push(setTimeout(hide,2400));
+  });
 }
 // ---------- الدروس ----------
 function stagesView(){
@@ -47,11 +183,16 @@ function stagesView(){
 }
 function lessonsView(stage){
   const ls=lessons.filter(l=>l.stage===stage.number);
-  app.innerHTML='<div class="list">'+ls.map(l=>`<div class="row" data-id="${esc(l.id)}">
-    <div class="ic">${l.examples[0]?.emoji||'⭐'}</div>
+  const maxPassedIdx=Math.max(-1,...lessons.map((l,i)=>prog.passed.includes(l.id)?i:-1));
+  app.innerHTML='<div class="list">'+ls.map(l=>{
+    const idx=lessons.indexOf(l),done=prog.passed.includes(l.id);
+    const unlocked=done||idx<=maxPassedIdx+1,b=prog.best[l.id];
+    return `<div class="row ${unlocked?'':'locked'}" data-id="${esc(l.id)}" data-locked="${unlocked?0:1}">
+    <div class="ic">${unlocked?(l.examples[0]?.emoji||'⭐'):'🔒'}</div>
     <div class="grow"><h3>${esc(l.titleAr)}</h3><p class="en">${esc(l.titleEn)}</p></div>
-    ${prog.passed.includes(l.id)?'<span class="badge">✅ أنجزته</span>':''}</div>`).join('')+'</div>';
+    ${done?'<span class="badge">✅ أنجزته'+(b?' ⭐ '+b[0]+'/'+b[1]:'')+'</span>':unlocked?'':'<span class="badge lock">🔒 أكمل الدرس السابق</span>'}</div>`;}).join('')+'</div>';
   app.querySelectorAll('[data-id]').forEach(el=>el.onclick=()=>{
+    if(el.dataset.locked==='1')return;
     const l=lessons.find(x=>x.id===el.dataset.id);go(()=>lessonView(l),'📚 '+l.titleAr);});
 }
 function lessonView(l){
@@ -109,33 +250,164 @@ function quizView(questions,onDone,doneMsg){
 // ---------- الألعاب ----------
 function allWords(){
   const seen=new Map();
-  lessons.forEach(l=>l.examples.forEach(e=>{if(/^[A-Za-z ]+$/.test(e.word)&&e.ar)seen.set(e.word.toLowerCase(),e);}));
+  lessons.forEach(l=>l.examples.forEach(e=>{if(/^[A-Za-z]{3,8}$/.test(e.word)&&e.ar)seen.set(e.word.toLowerCase(),e);}));
   return [...seen.values()];
 }
 function gamesView(){
   const games=[
-    ['🔡','رتّب الحروف','كوّن الكلمة من الحروف',orderGame],
-    ['❓','الحرف الناقص','ما الحرف المفقود؟',missingGame],
-    ['🔊','اسمع واختر','اسمع الكلمة واختر صورتها',listenGame],
-    ['💡','ما معنى الكلمة؟','اختر المعنى الصحيح',meaningGame]];
-  app.innerHTML='<div class="grid">'+games.map((g,i)=>`<div class="card" data-g="${i}">
-    <div class="ic">${g[0]}</div><h2>${g[1]}</h2><p>${g[2]}</p></div>`).join('')+'</div>';
+    ['🖼️','مطابقة الصورة','شاهد الصورة واختر الكلمة الصحيحة',matchGame],
+    ['🎧','استمع واختر','اسمع الكلمة واختر صورتها',listenGame],
+    ['🔡','رتّب الحروف','رتّب حروف الكلمة بالترتيب الصحيح',orderGame],
+    ['🧠','ذاكرة الكلمات','اقلب البطاقات وطابق الصورة مع كلمتها',memoryGame],
+    ['❓','الحرف الناقص','ما الحرف الناقص في الكلمة؟',missingGame],
+    ['💡','ما معنى الكلمة؟','شاهد المعنى العربي واختر الكلمة الإنجليزية',meaningGame],
+    ['🎈','بالونات الكلمات','فرقع البالون الذي يحمل الكلمة الصحيحة',balloonsGame],
+    ['🔤','اسمع واكتب','اسمع الكلمة واضغط حروفها بالترتيب',dictationGame],
+    ['⏱️','سباق الصور','كم صورة تعرف في 60 ثانية؟',raceGame]];
+  app.innerHTML=`<p class="intro">نجوم الألعاب: ⭐ ${prog.gameStars||0}<br>كل إجابة صحيحة تمنحك نجمة!</p>
+   <div class="list">`+games.map((g,i)=>`<div class="row" data-g="${i}">
+    <div class="ic">${g[0]}</div><div class="grow"><h3>${g[1]}</h3><p>${g[2]}</p>
+    <p>5 جولات • ⭐ نجمة لكل إجابة صحيحة</p></div></div>`).join('')+'</div>';
   app.querySelectorAll('[data-g]').forEach(el=>el.onclick=()=>{
     const g=games[el.dataset.g];go(g[3],g[0]+' '+g[1]);});
 }
-function gameDone(score,total){
+function gameDone(score,total,again,note){
   prog.gameStars=(prog.gameStars||0)+score;saveProg();
-  app.innerHTML=`<div class="q center"><div class="big-emoji">🏆</div><h2>أحسنت يا بطل!</h2>
-   <p style="font-size:22px">نتيجتك: <b>${score} من ${total}</b> ⭐</p>
-   <button class="btn" id="done">تم ✅</button></div>`;
+  app.innerHTML=`<div class="q center"><div class="big-emoji">🎉🦊</div><h2>أحسنت! جمعت ${score} نجوم ⭐</h2>
+   ${note?`<p>${note}</p>`:total?`<p style="font-size:22px">نتيجتك: <b>${score} من ${total}</b></p>`:''}
+   ${again?'<button class="btn" id="again">العب مرة أخرى 🔁</button>':''}
+   <button class="btn ghost" id="done">كل الألعاب 🎮</button></div>`;
+  if(again)$('#again').onclick=again;
   $('#done').onclick=()=>backBtn.onclick();
+}
+function matchGame(){
+  const words=allWords();
+  const qs=pick(words,5).map(w=>{
+    const opts=shuffle([w.word,...pick(words.filter(x=>x.word!==w.word),2).map(x=>x.word)]);
+    return {en:'',ar:'ما اسم هذه الصورة بالإنجليزية؟',emoji:w.emoji,options:opts,answer:opts.indexOf(w.word)};});
+  quizView(qs,s=>{prog.gameStars=(prog.gameStars||0)+s;saveProg();},'أحسنت يا بطل! 🎉');
 }
 function meaningGame(){
   const words=allWords();
-  const qs=pick(words,5).map(w=>({en:w.word,ar:'ما معنى هذه الكلمة؟',emoji:w.emoji,listen:w.word,
-    options:shuffle([w.ar,...pick(words.filter(x=>x.ar!==w.ar),2).map(x=>x.ar)]),answer:0}));
-  qs.forEach((q,i)=>{const w=words.find(x=>x.word===q.en);q.answer=q.options.indexOf(w.ar);});
+  const qs=pick(words,5).map(w=>{
+    const opts=shuffle([w.word,...pick(words.filter(x=>x.word!==w.word),2).map(x=>x.word)]);
+    return {en:'',ar:'ما الكلمة الإنجليزية التي تعني: '+w.ar+'؟',emoji:'💡',options:opts,answer:opts.indexOf(w.word)};});
   quizView(qs,s=>{prog.gameStars=(prog.gameStars||0)+s;saveProg();},'أحسنت يا بطل! 🎉');
+}
+function memoryGame(){
+  const words=pick(allWords(),6);
+  const cards=shuffle(words.flatMap((w,i)=>[{w,i,kind:'emoji'},{w,i,kind:'word'}]));
+  let open=[],matched=new Set(),moves=0,lock=false;
+  function draw(){
+    app.innerHTML=`<p class="intro">طابق الصورة مع كلمتها • وجدت ${matched.size} من 6 • المحاولات: ${moves}</p>
+     <div class="mem-grid">${cards.map((c,idx)=>{
+       const up=open.includes(idx)||matched.has(c.i);
+       return `<button class="mem-card ${matched.has(c.i)?'matched':''}" data-i="${idx}" ${up?'disabled':''}>
+         ${up?(c.kind==='emoji'?c.w.emoji:`<span class="en">${esc(c.w.word)}</span>`):'⭐'}</button>`;}).join('')}</div>
+     <p class="center">كل زوج صحيح يقربك من 6 نجوم ⭐</p>`;
+    app.querySelectorAll('.mem-card').forEach(b=>b.onclick=()=>{
+      if(lock)return;const idx=+b.dataset.i;
+      if(open.includes(idx))return;
+      open.push(idx);
+      if(open.length===2){
+        moves++;const[a,z]=open;
+        if(cards[a].i===cards[z].i&&cards[a].kind!==cards[z].kind){
+          matched.add(cards[a].i);open=[];speak(cards[a].w.word);
+          if(matched.size===6){draw();setTimeout(()=>gameDone(6,6,memoryGame,'أنهيت اللعبة في '+moves+' محاولة'),700);return;}
+        }else{lock=true;draw();setTimeout(()=>{open=[];lock=false;draw();},900);return;}
+      }
+      draw();
+    });
+  }
+  draw();
+}
+function balloonsGame(){
+  const words=allWords(),rounds=pick(words,5);let r=0,score=0;
+  function step(){
+    if(r>=rounds.length)return gameDone(score,5,balloonsGame,'فرقعت البالونات الصحيحة 🎈');
+    const w=rounds[r];
+    const opts=shuffle([w,...pick(words.filter(x=>x.word!==w.word),3)]);
+    app.innerHTML=`<div class="meta"><span>الجولة ${r+1} من 5</span><span>⭐ ${score}</span></div>
+     <div class="q center"><div class="big-emoji">${w.emoji}</div>
+     <p style="font-size:21px"><b>فرقع بالون كلمة: ${esc(w.ar)}</b></p>
+     <button class="btn ghost" id="hear">🔊 اسمع الكلمة</button>
+     <div class="balloons">${opts.map((o,i)=>`<button class="balloon b${i}" data-w="${esc(o.word)}">
+       <span class="balloon-ic">🎈</span><span class="en">${esc(o.word)}</span></button>`).join('')}</div>
+     <div class="feedback" id="fb"></div></div>`;
+    $('#hear').onclick=()=>speak(w.word,0.7);
+    app.querySelectorAll('.balloon').forEach(b=>b.onclick=()=>{
+      app.querySelectorAll('.balloon').forEach(x=>x.disabled=true);
+      if(b.dataset.w===w.word){score++;b.classList.add('good');$('#fb').textContent='صحيح! 🎉 '+w.word+' = '+w.ar;speak(w.word);}
+      else{b.classList.add('bad');$('#fb').textContent='الصحيح: '+w.word+' = '+w.ar;
+        app.querySelectorAll('.balloon').forEach(x=>{if(x.dataset.w===w.word)x.classList.add('good');});}
+      setTimeout(()=>{r++;step();},1300);
+    });
+  }
+  step();
+}
+function dictationGame(){
+  const words=allWords().filter(w=>w.word.length<=7),rounds=pick(words,5);let r=0,score=0;
+  function step(){
+    if(r>=rounds.length)return gameDone(score,5,dictationGame,'كتبت الكلمات من سماعها 🔤');
+    const w=rounds[r],word=w.word.toUpperCase();
+    const extra=pick('ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').filter(c=>!word.includes(c)),2);
+    let pool=shuffle([...word.split(''),...extra]),built=[];
+    function draw(msg=''){
+      app.innerHTML=`<div class="meta"><span>الجولة ${r+1} من 5</span><span>⭐ ${score}</span></div>
+       <div class="q center"><button class="hear-circle" id="hear">🔊</button>
+       <p>اسمع الكلمة واضغط حروفها بالترتيب (${esc(w.ar)} ${w.emoji})</p>
+       <div class="tiles">${word.split('').map((c,i)=>`<button class="tile slot ${built[i]?'':'empty'}">${built[i]||'_'}</button>`).join('')}</div>
+       <div class="tiles">${pool.map((c,i)=>`<button class="tile" data-i="${i}" ${c===null?'disabled':''}>${c||''}</button>`).join('')}</div>
+       <div class="feedback">${msg}</div>
+       <button class="btn ghost" id="clear">🧹 مسح</button></div>`;
+      $('#hear').onclick=()=>speak(w.word,0.7);
+      $('#clear').onclick=()=>{built=[];pool=shuffle([...word.split(''),...extra]);draw();};
+      app.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{
+        const c=pool[b.dataset.i];if(!c)return;
+        built.push(c);pool[b.dataset.i]=null;
+        if(built.length===word.length){
+          if(built.join('')===word){score++;draw('صحيح! 🎉 '+word);speak(w.word);setTimeout(()=>{r++;step();},1200);}
+          else{draw('الصحيح: '+word+' = '+w.ar);setTimeout(()=>{r++;step();},1600);}
+        }else draw();
+      });
+    }
+    draw();speak(w.word,0.7);
+  }
+  step();
+}
+function raceGame(){
+  const words=allWords();
+  app.innerHTML=`<div class="q center"><div class="big-emoji">⏱️</div>
+   <p style="font-size:21px">عندك 60 ثانية! شاهد الصورة واختر كلمتها بسرعة، وكل إجابة صحيحة نجمة (حتى 10 ⭐)</p>
+   <button class="btn" id="start">ابدأ السباق 🏁</button></div>`;
+  $('#start').onclick=()=>{
+    let seconds=60,correct=0,streak=0,bestStreak=0,done=false;
+    const timer=setInterval(()=>{seconds--;
+      const el=$('#race-time');if(el){el.textContent=seconds;el.parentElement.style.color=seconds<=10?'#e53935':'';}
+      if(seconds<=0)finish();},1000);
+    cleanup=()=>clearInterval(timer);
+    function finish(){
+      if(done)return;done=true;clearInterval(timer);cleanup=null;
+      gameDone(Math.min(10,correct),null,raceGame,'إجابات صحيحة: '+correct+' • أطول سلسلة: '+bestStreak+' 🔥');
+    }
+    function step(){
+      if(done)return;
+      const w=pick(words,1)[0];
+      const opts=shuffle([w,...pick(words.filter(x=>x.word!==w.word),2)]);
+      app.innerHTML=`<div class="meta"><span>⏱️ <span id="race-time">${seconds}</span> ثانية</span>
+       <span>✅ ${correct} • 🔥 ${streak}</span></div>
+       <div class="q center"><div class="big-emoji">${w.emoji}</div>
+       <p><b>ما اسم هذه الصورة؟</b></p>
+       ${opts.map(o=>`<button class="opt" data-w="${esc(o.word)}">${esc(o.word)}</button>`).join('')}</div>`;
+      app.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{
+        if(done)return;
+        if(b.dataset.w===w.word){correct++;streak++;bestStreak=Math.max(bestStreak,streak);speak(w.word,0.7);}
+        else streak=0;
+        step();
+      });
+    }
+    step();
+  };
 }
 function listenGame(){
   const words=allWords();
@@ -262,6 +534,47 @@ function storyView(s){
     },'أحسنت يا قارئ! 📖'),'✏️ أسئلة: '+s.titleAr);
   }
   draw();
+}
+// ---------- تواصل معنا (نفس صندوق Firestore في أندرويد) ----------
+function feedbackView(){
+  const types=['مشكلة نطق','درس','لعبة','اقتراح','ملاحظة'];
+  app.innerHTML=`<div class="teacher">
+   <p><b>👨‍👩‍👧 أهلًا بكم أيها الأهل</b></p>
+   <p>ملاحظة أو اقتراح؟ يسعدنا سماعكم. لا نطلب أي بيانات شخصية، والاسم اختياري.</p>
+   <p><b>نوع الرسالة</b></p>
+   <div class="chips">${types.map((t,i)=>`<button class="chip ${i===0?'sel':''}" data-t="${t}">${t}</button>`).join('')}</div>
+   <p><b>الاسم (اختياري)</b></p>
+   <input type="text" id="fb-name" maxlength="60" style="direction:rtl;text-transform:none">
+   <p><b>الموضوع (اختياري)</b></p>
+   <input type="text" id="fb-subject" maxlength="80" style="direction:rtl;text-transform:none">
+   <p><b>رسالتك</b></p>
+   <textarea id="fb-msg" maxlength="2000" rows="5"></textarea>
+   <button class="btn" id="fb-send">إرسال 💌</button>
+   <div class="feedback" id="fb-st"></div></div>`;
+  let type=types[0];
+  app.querySelectorAll('.chip').forEach(c=>c.onclick=()=>{
+    type=c.dataset.t;
+    app.querySelectorAll('.chip').forEach(x=>x.classList.toggle('sel',x===c));});
+  $('#fb-send').onclick=async()=>{
+    const msg=$('#fb-msg').value.trim(),st=m=>{$('#fb-st').textContent=m;};
+    if(!msg)return st('اكتب رسالتك أولًا');
+    const last=+localStorage.getItem('ek_fb_last')||0;
+    if(Date.now()-last<30000)return st('انتظر قليلًا قبل إرسال رسالة أخرى');
+    $('#fb-send').disabled=true;st('جارٍ الإرسال…');
+    const id=Date.now().toString(36)+Math.random().toString(36).slice(2,10);
+    const f=v=>({stringValue:v});
+    const body={fields:{app:f('إنجليزي للأطفال'),appVersion:f('web'),name:f($('#fb-name').value.trim()),
+      type:f(type),subject:f($('#fb-subject').value.trim()),message:f(msg),id:f(id),
+      ts:{integerValue:String(Date.now())}}};
+    try{
+      const url=`https://firestore.googleapis.com/v1/projects/${DATA.firebase.project}/databases/(default)/documents/users/public_config/feedback?documentId=english-kids_${id}&key=${DATA.firebase.apiKey}`;
+      const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+      if(!res.ok&&res.status!==409)throw new Error(res.status);
+      localStorage.setItem('ek_fb_last',String(Date.now()));
+      $('#fb-msg').value='';st('وصلت رسالتك، شكرًا لكم 💌');
+    }catch(e){st('تعذّر الإرسال، تأكد من الإنترنت وحاول مجددًا');}
+    $('#fb-send').disabled=false;
+  };
 }
 // ---------- الأهل والمزامنة ----------
 function familyCode(){return localStorage.getItem('ek_code')||'';}
