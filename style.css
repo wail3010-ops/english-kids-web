@@ -1,0 +1,57 @@
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;background:linear-gradient(180deg,#fff8e6,#e8f6ff);color:#263238;min-height:100vh}
+#top{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:10px;padding:12px 16px;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border-bottom:3px solid #ffd54f}
+#title{font-size:22px;font-weight:800;flex:1;text-align:center}
+#stars{font-weight:800;background:#fff3c4;border-radius:999px;padding:6px 14px}
+#back{border:0;background:#ffe0b2;border-radius:999px;padding:9px 16px;font-size:16px;font-weight:700;cursor:pointer}
+main{max-width:760px;margin:0 auto;padding:18px 16px 48px}
+.center{text-align:center}
+.hero{text-align:center;padding:14px 0 6px}
+.hero .big{font-size:64px}
+.hero h1{margin:6px 0;font-size:30px}
+.hero p{color:#607d8b;margin:4px 0 14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.card{background:#fff;border-radius:22px;padding:20px 14px;text-align:center;box-shadow:0 4px 14px rgba(0,0,0,.08);cursor:pointer;border:3px solid transparent}
+.card:active{transform:scale(.98)}
+.card .ic{font-size:46px}
+.card h2{margin:8px 0 4px;font-size:20px}
+.card p{margin:0;color:#78909c;font-size:14px}
+.list{display:flex;flex-direction:column;gap:12px}
+.row{background:#fff;border-radius:18px;padding:16px;box-shadow:0 3px 10px rgba(0,0,0,.07);cursor:pointer;display:flex;align-items:center;gap:12px}
+.row .ic{font-size:34px}
+.row h3{margin:0 0 3px;font-size:18px}
+.row p{margin:0;color:#78909c;font-size:14px}
+.row .grow{flex:1}
+.badge{background:#e8f5e9;color:#2e7d32;border-radius:999px;padding:4px 12px;font-weight:700;font-size:14px;white-space:nowrap}
+.btn{display:block;width:100%;border:0;border-radius:999px;padding:16px;font-size:19px;font-weight:800;background:#ff8a00;color:#fff;cursor:pointer;margin:14px 0}
+.btn.ghost{background:#fff;color:#ef6c00;border:2px solid #ffb74d}
+.btn:disabled{opacity:.45}
+.teacher{background:#fff;border-radius:20px;padding:18px;line-height:1.9;font-size:17px;box-shadow:0 3px 10px rgba(0,0,0,.07)}
+.words{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;margin:16px 0}
+.word{background:#fff;border-radius:18px;padding:16px 8px;text-align:center;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.07)}
+.word .e{font-size:44px}
+.word .w{font-size:21px;font-weight:800;direction:ltr}
+.word .a{color:#78909c}
+.en{direction:ltr;text-align:left}
+.q{background:#fff;border-radius:20px;padding:20px;box-shadow:0 3px 10px rgba(0,0,0,.07)}
+.q .qt{font-size:21px;font-weight:700;line-height:1.7}
+.opt{display:block;width:100%;text-align:center;border:3px solid #ffe0b2;background:#fffdf7;border-radius:16px;padding:15px;font-size:20px;font-weight:700;margin:10px 0;cursor:pointer}
+.opt.good{background:#c8e6c9;border-color:#43a047}
+.opt.bad{background:#ffcdd2;border-color:#e53935}
+.progress{height:14px;background:#eceff1;border-radius:999px;overflow:hidden;margin:12px 0}
+.progress>div{height:100%;background:linear-gradient(90deg,#ffb300,#ff8a00);transition:width .3s}
+.meta{display:flex;justify-content:space-between;font-weight:700;color:#607d8b}
+.feedback{text-align:center;font-size:20px;font-weight:800;min-height:32px;margin:10px 0}
+.tiles{direction:ltr;display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:16px 0}
+.tile{width:56px;height:64px;border-radius:14px;border:0;font-size:28px;font-weight:800;background:#f3e5f5;cursor:pointer}
+.tile.slot{background:#c8e6c9}
+.tile:disabled{opacity:.35}
+.tile.empty{background:#eceff1;color:#b0bec5}
+.big-emoji{font-size:84px;text-align:center;margin:10px 0}
+.sentence{background:#fff;border-radius:16px;padding:14px 16px;margin:10px 0;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+.sentence .en{font-size:20px;font-weight:700}
+.sentence .ar{color:#78909c;margin-top:4px}
+input[type=text]{width:100%;padding:15px;font-size:19px;border:2px solid #ffcc80;border-radius:14px;text-align:center;direction:ltr;text-transform:uppercase}
+.mistake{background:#fff3e0;border-radius:14px;padding:12px 16px;margin:8px 0;line-height:1.8}
+.install{background:#e3f2fd;border-radius:18px;padding:16px;line-height:1.9;margin-top:18px}
+@media(max-width:420px){.grid{grid-template-columns:1fr 1fr}.card .ic{font-size:38px}}
