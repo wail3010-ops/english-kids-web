@@ -1,4 +1,10 @@
 'use strict';
+// سجل مؤقّتات عام: أي setTimeout مؤجل (نطق/خطوة لعبة) يُلغى عند مغادرة الشاشة
+const _nativeSetTimeout=window.setTimeout.bind(window);
+const _timers=new Set();
+window.setTimeout=(fn,ms,...args)=>{const id=_nativeSetTimeout(()=>{_timers.delete(id);fn(...args);},ms);_timers.add(id);return id;};
+function clearAllTimers(){_timers.forEach(id=>clearTimeout(id));_timers.clear();}
+function stopSpeech(){try{speechSynthesis.cancel();}catch(e){} if(typeof setSpeaking==='function')setSpeaking(0);}
 const $=s=>document.querySelector(s);
 const app=$('#app'),backBtn=$('#back'),titleEl=$('#title');
 let DATA=null,lessons=[],stories=[];
@@ -10,13 +16,31 @@ function renderStars(){$('#stars').textContent='⭐ '+totalStars();}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
 function pick(a,n){return shuffle(a).slice(0,n);}
-function speak(text,rate=0.85){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=rate;const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.startsWith('en'));if(v)u.voice=v;speechSynthesis.speak(u);}catch(e){}}
+// زر إيقاف عائم يظهر أثناء أي نطق
+let speakingCount=0;
+const stopBtn=document.createElement('button');
+stopBtn.id='stop-speech';stopBtn.textContent='⏹️ إيقاف الصوت';stopBtn.hidden=true;
+stopBtn.onclick=()=>{clearAllTimers();stopSpeech();};
+document.body.appendChild(stopBtn);
+function setSpeaking(n){speakingCount=Math.max(0,n);stopBtn.hidden=speakingCount===0;}
+function utterance(text,rate){
+  const u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=rate;
+  const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.startsWith('en'));if(v)u.voice=v;
+  u.onend=u.onerror=()=>setSpeaking(speakingCount-1);
+  return u;
+}
+function speak(text,rate=0.85){try{speechSynthesis.cancel();setSpeaking(1);
+  speechSynthesis.speak(utterance(text,rate));}catch(e){setSpeaking(0);}}
+function speakAll(sentences){try{speechSynthesis.cancel();setSpeaking(sentences.length);
+  sentences.forEach(x=>speechSynthesis.speak(utterance(x.en,0.85)));}catch(e){setSpeaking(0);}}
 let stack=[],cleanup=null;
 function go(fn,title){stack.push({fn,title});render(fn,title);}
 function render(fn,title){if(cleanup){try{cleanup();}catch(e){}cleanup=null;}
-  try{speechSynthesis.cancel();}catch(e){}
+  clearAllTimers();stopSpeech();
   titleEl.textContent=title;backBtn.hidden=stack.length<=1;window.scrollTo(0,0);fn();}
 backBtn.onclick=()=>{stack.pop();const t=stack[stack.length-1];if(t)render(t.fn,t.title);};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSpeech();});
+window.addEventListener('pagehide',stopSpeech);
 function home(){stack=[{fn:homeView,title:'🔤 معلّم الإنجليزية'}];render(homeView,'🔤 معلّم الإنجليزية');}
 function homeView(){
   app.innerHTML=`<div class="hero"><div class="big">🦊🌈</div><h1>معلّم الإنجليزية للأطفال</h1>
@@ -527,8 +551,7 @@ function storyView(s){
      ${s.sentences.map((x,i)=>`<div class="sentence" data-i="${i}">
        <div class="en">${x.emoji} ${esc(x.en)}</div>${showAr?`<div class="ar">${esc(x.ar)}</div>`:''}</div>`).join('')}
      <button class="btn" id="qs">✏️ أسئلة الفهم</button>`;
-    $('#read-all').onclick=()=>{speechSynthesis.cancel();
-      s.sentences.forEach(x=>{const u=new SpeechSynthesisUtterance(x.en);u.lang='en-US';u.rate=0.85;speechSynthesis.speak(u);});};
+    $('#read-all').onclick=()=>speakAll(s.sentences);
     $('#toggle-ar').onclick=()=>{showAr=!showAr;draw();};
     app.querySelectorAll('.sentence').forEach(el=>el.onclick=()=>speak(s.sentences[el.dataset.i].en));
     $('#qs').onclick=()=>go(()=>quizView(s.questions,score=>{
@@ -575,8 +598,7 @@ function compositionView(c){
      ${c.sentences.map((x,i)=>`<div class="sentence" data-i="${i}">
        <div class="en">${esc(x.en)}</div>${showAr?`<div class="ar">${esc(x.ar)}</div>`:''}</div>`).join('')}
      <p class="center">💡 اقرأ التعبير بصوت عالٍ، ثم حاول كتابته من ذاكرتك.</p>`;
-    $('#read-all').onclick=()=>{speechSynthesis.cancel();
-      c.sentences.forEach(x=>{const u=new SpeechSynthesisUtterance(x.en);u.lang='en-US';u.rate=0.85;speechSynthesis.speak(u);});};
+    $('#read-all').onclick=()=>speakAll(c.sentences);
     $('#toggle-ar').onclick=()=>{showAr=!showAr;draw();};
     app.querySelectorAll('.sentence').forEach(el=>el.onclick=()=>speak(c.sentences[el.dataset.i].en));
   }
@@ -710,7 +732,7 @@ async function syncNow(report){
   syncing=false;
 }
 let pushTimer=null;
-function pushSoon(){if(!familyCode())return;clearTimeout(pushTimer);pushTimer=setTimeout(()=>syncNow(),1500);}
+function pushSoon(){if(!familyCode())return;clearTimeout(pushTimer);pushTimer=_nativeSetTimeout(()=>syncNow(),1500);}
 // ---------- المحتوى عن بُعد ----------
 async function fetchRemote(){
   try{
