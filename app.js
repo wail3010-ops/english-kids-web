@@ -582,7 +582,9 @@ function compHubView(){
   [1,2,3,4].map(u=>`<div class="row" data-rev="${u}"><div class="ic">📝</div><div class="grow">
     <h3>${DICT_UNITS[u]}</h3><p>${REVISION.filter(q=>q.unit===u).length} سؤالًا</p></div></div>`).join('')+`</div>
   <div class="list"><div class="row" id="c-dict"><div class="ic">📚</div><div class="grow">
-   <h3>قاموس الصف السادس</h3><p>${DICTIONARY.length} كلمة بالوحدات مع المعنى والنطق والبحث</p></div></div></div>`;
+   <h3>قاموس الصف السادس</h3><p>${DICTIONARY.length} كلمة بالوحدات مع المعنى والنطق والبحث</p></div></div>
+   <div class="row" id="c-dictquiz"><div class="ic">🧠</div><div class="grow">
+   <h3>اختبار كلمات القاموس</h3><p>تعلّم كلمات القاموس الـ${DICTIONARY.length} بأسئلة مخلوطة: معنى واستماع وحرف ناقص</p></div></div></div>`;
   app.querySelectorAll('[data-comp]').forEach(el=>el.onclick=()=>{
     const c=COMPOSITIONS.find(x=>x.id===el.dataset.comp);
     go(()=>compositionView(c),'✍️ '+c.titleAr);});
@@ -594,6 +596,7 @@ function compHubView(){
     const c=COMPOSITIONS.find(x=>x.id===t.compId);
     go(()=>writingView(t),'✏️ اكتب: '+c.titleAr);});
   $('#c-dict').onclick=()=>go(dictionaryView,'📚 قاموس الصف السادس');
+  $('#c-dictquiz').onclick=()=>go(dictQuizView,'🧠 اختبار كلمات القاموس');
 }
 function compositionView(c){
   let showAr=true;
@@ -656,6 +659,7 @@ function revisionView(unit){
 function dictionaryView(){
   let unit=-1;
   app.innerHTML=`<p class="center">اضغط أي كلمة لسماع نطقها 🔊</p>
+   <button class="btn purple-btn" id="dict-quiz">🧠 اختبار كلمات القاموس — أسئلة على الكلمات الـ${DICTIONARY.length}</button>
    <input type="text" id="dict-q" placeholder="🔎 ابحث بالإنجليزية أو العربية" style="direction:rtl;text-transform:none">
    <div class="chips">${[[-1,'الكل'],[0,'الترحيب'],[1,'1'],[2,'2'],[3,'3'],[4,'4']].map(([u,l])=>
      `<button class="chip ${u===-1?'sel':''}" data-u="${u}">${l}</button>`).join('')}</div>
@@ -673,11 +677,107 @@ function dictionaryView(){
     $('#dict-list').innerHTML=html?`<div class="list">${html}</div>`:'<p class="center">لا توجد كلمة مطابقة 🔎</p>';
     app.querySelectorAll('[data-en]').forEach(el=>el.onclick=()=>speak(el.dataset.en));
   }
+  $('#dict-quiz').onclick=()=>go(dictQuizView,'🧠 اختبار كلمات القاموس');
   $('#dict-q').oninput=draw;
   app.querySelectorAll('.chip').forEach(c=>c.onclick=()=>{
     unit=+c.dataset.u;
     app.querySelectorAll('.chip').forEach(x=>x.classList.toggle('sel',x===c));draw();});
   draw();
+}
+
+
+// ---------- اختبار كلمات القاموس (نفس كلمات DICTIONARY الـ119) ----------
+function buildDictQuiz(unit){
+  const pool=DICTIONARY.filter(e=>unit===-1||e.unit===unit);
+  const entries=shuffle(pool).slice(0,Math.min(20,pool.length));
+  const types=[];while(types.length<entries.length)types.push(...shuffle(['en2ar','ar2en','listen','spelling']));
+  return entries.map((e,i)=>{
+    let type=types[i];
+    if(type==='spelling'&&!/^[A-Za-z]{4,}$/.test(e.en))type=i%2===0?'en2ar':'ar2en';
+    if(type==='spelling'){
+      const pos=1+Math.floor(Math.random()*(e.en.length-2));
+      const correct=e.en[pos].toLowerCase();
+      const masked=e.en.slice(0,pos)+'_'+e.en.slice(pos+1);
+      const wrong=shuffle('abcdefghijklmnopqrstuvwxyz'.split('').filter(c=>c!==correct)).slice(0,3);
+      const options=shuffle([...wrong,correct]);
+      return {entry:e,type,prompt:masked,options,answer:options.indexOf(correct)};
+    }
+    const toAr=type==='en2ar',correct=toAr?e.ar:e.en;
+    const same=DICTIONARY.filter(x=>x.unit===e.unit&&x!==e);
+    const others=DICTIONARY.filter(x=>x.unit!==e.unit);
+    const seen=new Set([correct.toLowerCase()]),distractors=[];
+    for(const x of [...shuffle(same),...shuffle(others)]){
+      const v=toAr?x.ar:x.en;
+      if(seen.has(v.toLowerCase()))continue;
+      seen.add(v.toLowerCase());distractors.push(v);
+      if(distractors.length===3)break;
+    }
+    const options=shuffle([...distractors,correct]);
+    const prompt=type==='en2ar'?e.en:type==='ar2en'?e.ar:'';
+    return {entry:e,type,prompt,options,answer:options.indexOf(correct)};
+  });
+}
+function dictQuizView(){
+  function chooser(){
+    const choices=[-1,0,1,2,3,4];
+    app.innerHTML=`<p class="intro">اختر وحدة أو كل الوحدات، وفي كل مرة 20 سؤالًا مخلوطًا بلا تكرار: معنى الكلمة، والكلمة من معناها، واستماع، وحرف ناقص. باللعب مرات تتعلم الكلمات الـ${DICTIONARY.length} كلها 🌟</p>
+     <div class="list">${choices.map(u=>{
+       const n=u===-1?DICTIONARY.length:DICTIONARY.filter(e=>e.unit===u).length;
+       return `<div class="row" data-u="${u}"><div class="ic">${u===-1?'🧠':'📖'}</div><div class="grow">
+        <h3>${u===-1?'🌟 كل الوحدات':esc(DICT_UNITS[u])}</h3>
+        <p>${n} كلمة • ${Math.min(20,n)} سؤالًا في الجلسة</p></div></div>`;}).join('')}</div>`;
+    app.querySelectorAll('[data-u]').forEach(el=>el.onclick=()=>play(+el.dataset.u));
+  }
+  function play(unit){
+    const qs=buildDictQuiz(unit);let i=0,score=0;const mistakes=[];
+    function step(){
+      if(i>=qs.length){
+        app.innerHTML=`<div class="q center"><div class="big-emoji">🎉</div>
+         <h2>${score===qs.length?'ممتاز! علامة كاملة 🏆':score>=qs.length*0.6?'أحسنت يا بطل! 💪':'حاول مرة أخرى وستتحسن 🌱'}</h2>
+         <p style="font-size:22px">نتيجتك: <b>${score} من ${qs.length}</b> ⭐</p>
+         ${mistakes.length?'<h3>🔎 مراجعة الأخطاء</h3>'+mistakes.map(m=>
+           `<div class="mistake"><span class="en" data-say="${esc(m.entry.en)}"><b>${esc(m.entry.en)}</b> 🔊</span> = ${esc(m.entry.ar)}<br>إجابتك: ${esc(m.chosen)} • الصحيحة: <b>${esc(m.correct)}</b></div>`).join(''):''}
+         <button class="btn purple-btn" id="again">🔁 العب مرة أخرى (أسئلة جديدة)</button>
+         <button class="btn ghost" id="units">📚 اختر وحدة أخرى</button></div>`;
+        app.querySelectorAll('[data-say]').forEach(el=>el.onclick=()=>speak(el.dataset.say));
+        $('#again').onclick=()=>play(unit);
+        $('#units').onclick=chooser;
+        return;
+      }
+      const q=qs[i];
+      const instr={en2ar:'ما معنى هذه الكلمة؟',ar2en:'ما الكلمة الإنجليزية لهذا المعنى؟',
+        listen:'🎧 اسمع واختر الكلمة التي سمعتها',spelling:'ما الحرف الناقص في الكلمة؟'}[q.type];
+      const promptHtml=q.type==='listen'
+        ?`<button class="btn teal-btn" id="listen">🔊 اسمع الكلمة</button>`
+        :q.type==='ar2en'
+        ?`<div class="center" style="font-size:28px;font-weight:900">${esc(q.prompt)}</div>`
+        :`<div class="en center" id="prompt-en" style="font-size:32px;font-weight:900;text-align:center">${esc(q.prompt)}</div>`;
+      app.innerHTML=`<div class="meta"><span>السؤال ${i+1} من ${qs.length}</span><span>⭐ ${score}</span></div>
+       <div class="progress"><div style="width:${i/qs.length*100}%"></div></div>
+       <div class="q"><div class="qt center">${instr}</div>${promptHtml}
+       <div id="opts">${q.options.map((o,idx)=>
+         `<button class="opt" data-i="${idx}" ${q.type!=='en2ar'?'dir="ltr"':''}>${esc(o)}</button>`).join('')}</div>
+       <div class="feedback" id="fb"></div><div id="reveal"></div></div>`;
+      if(q.type==='listen'){$('#listen').onclick=()=>speak(q.entry.en);speak(q.entry.en);}
+      if(q.type==='en2ar')$('#prompt-en').onclick=()=>speak(q.entry.en);
+      app.querySelectorAll('.opt').forEach(btn=>btn.onclick=()=>{
+        const oi=+btn.dataset.i,ok=oi===q.answer;
+        app.querySelectorAll('.opt').forEach(b=>b.disabled=true);
+        app.querySelectorAll('.opt').forEach((b,idx)=>{if(idx===q.answer)b.classList.add('good');});
+        if(ok){score++;$('#fb').textContent='🎉 إجابة صحيحة!';}
+        else{btn.classList.add('bad');
+          $('#fb').textContent='الإجابة الصحيحة: '+q.options[q.answer];
+          mistakes.push({entry:q.entry,chosen:q.options[oi],correct:q.options[q.answer]});}
+        $('#reveal').innerHTML=`<p class="center" style="font-size:19px">
+          <span class="en" id="reveal-en"><b>${esc(q.entry.en)}</b></span> = ${esc(q.entry.ar)} 🔊</p>
+          <button class="btn" id="next">${i+1>=qs.length?'🏁 النتيجة':'السؤال التالي ⬅️'}</button>`;
+        $('#reveal-en').onclick=()=>speak(q.entry.en);
+        $('#next').onclick=()=>{stopSpeech();i++;step();};
+      });
+    }
+    step();
+  }
+  chooser();
 }
 
 // ---------- تواصل معنا (نفس صندوق Firestore في أندرويد) ----------
